@@ -10,7 +10,7 @@ de relaciones entre entidades que se gestionan con Java Persistence API (JPA), e
 _Autor: Saul Echeverri_   
 _Edición: 2025_
 
-<img src="img/interfaz.png" width="300px" alt="Portada del Proyecto">
+<img src="mini-biblioteca-spring-boot/img/interfaz.png" width="300px" alt="Portada del Proyecto">
 
 ## Comenzando 🚀
 Este proyecto es una aplicación educativa construida con fines de aprendizaje para comprender:
