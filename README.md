@@ -17,6 +17,7 @@ Este proyecto es una aplicación educativa construida con fines de aprendizaje p
 - los diferentes tipos de relaciones entre entidades.
 - La creación de interfaces gráficas simples con el motor de plantillas de Thymeleaf.
 - La persistencia de datos en PostgreSQL.
+- - La containerización de aplicaciones con Docker para ambientes de desarrollo y producción.
 
 El proyecto está inspirado en el curso **Spring Boot para Principiantes** de **La Tecnologia Avanza de Cristian Ramirez** 
 publicado en la plataforma de Udemy.
@@ -59,6 +60,9 @@ Antes de comenzar, asegúrate de tener los siguientes requisitos previos en tu s
     </dependency>
     ```
 - **Git**: instalalo en su sitio oficial [Git](https://git-scm.com/) si deseas clonar el repositorio.
+- **Docker** (Opcional): Si deseas ejecutar la aplicación en contenedores, instala Docker Desktop desde 
+su [sitio oficial](https://www.docker.com/products/docker-desktop). Docker permite ejecutar la aplicación de manera 
+aislada y reproducible tanto en entornos de desarrollo como de producción.
 
 
 #### Clonar el Repositorio
@@ -78,7 +82,7 @@ producción o cómo desplegarlo para su uso.
 
 Si deseas ejecutar tu proyecto en tu propio entorno local para pruebas o desarrollo, sigue estos pasos generales:
 
-1. **Configura PostgreSQLs**: Asegúrate de tener una base de datos PostgreSQL funcionando. Crea una base de datos con
+1. **Configura PostgreSQL**: Asegúrate de tener una base de datos PostgreSQL funcionando. Crea una base de datos con
    el nombre `bd_mini_library_lta`.
 
 2. **Configuración de Variables de Entorno**: Asegúrate de que tu sistema tenga configuradas las variables de entorno JAVA_HOME y PATH para que apunten a
@@ -102,12 +106,126 @@ El proyecto se ejecutará en tu la url: http://localhost:9093.
 - Nómbrala: `bd_mini_library_lta`
 
 ---
+
+### Despliegue con Docker 🐳
+
+Este proyecto incluye soporte completo para Docker, permitiendo ejecutar la aplicación en contenedores de manera aislada
+y reproducible.  Se proporcionan dos configuraciones:
+
+#### 🔹 Opción 1: Entorno de Desarrollo (Recomendado para desarrollo diario)
+
+Utiliza solo la base de datos PostgreSQL en Docker mientras desarrollas la aplicación localmente con hot reload:
+
+```bash
+# Levantar solo PostgreSQL en puerto 5433
+docker-compose -f docker-compose.dev.yml up -d
+
+# En otra terminal, ejecutar la aplicación con perfil de desarrollo
+mvn spring-boot:run -Dspring-boot.run.profiles=dev
+
+# Acceder a la aplicación
+# http://localhost:9093
+```
+
+**Características del entorno de desarrollo:**
+- PostgreSQL corriendo en puerto `5433` (para no conflictuar con instalación local)
+- Base de datos:  `bd_mini_library_lta`
+- Datos persistentes en volumen Docker: `db-data-dev`
+- Hot reload habilitado para cambios en código
+
+**Configurar DBeaver para conectarse:**
+| Campo | Valor |
+|-------|-------|
+| Host | `localhost` |
+| Puerto | `5433` |
+| Base de datos | `bd_mini_library_lta` |
+| Usuario | `postgres` |
+| Contraseña | `1234` |
+
+#### 🔹 Opción 2: Entorno Completo (Producción/Testing)
+
+Ejecuta toda la aplicación (app + base de datos) en contenedores Docker:
+
+```bash
+# Construir y levantar todos los servicios
+docker-compose up --build
+
+# O en modo detached (segundo plano)
+docker-compose up --build -d
+
+# Acceder a la aplicación
+# http://localhost:9093
+```
+
+**Características del entorno completo:**
+- Aplicación Spring Boot containerizada
+- PostgreSQL en puerto `5432`
+- Healthcheck para verificar estado de la base de datos
+- Red Docker aislada para comunicación entre servicios
+- Datos persistentes en volumen:  `db-data`
+
+#### 🛠️ Comandos Útiles de Docker
+
+```bash
+# Ver servicios corriendo
+docker-compose ps
+
+# Ver logs en tiempo real
+docker-compose logs -f
+
+# Ver logs solo de la app
+docker-compose logs -f app
+
+# Ver logs solo de la base de datos
+docker-compose logs -f db
+
+# Detener servicios (mantiene datos)
+docker-compose down
+
+# Detener y eliminar volúmenes (⚠️ BORRA DATOS)
+docker-compose down -v
+
+# Reiniciar solo un servicio
+docker-compose restart app
+
+# Reconstruir después de cambios en código
+docker-compose up --build
+
+# Conectarse a la base de datos desde terminal
+docker-compose exec db psql -U postgres -d bd_mini_library_lta
+```
+
+#### 🏗️ Arquitectura Docker del Proyecto
+
+El proyecto utiliza:
+- **Multi-stage builds** en Dockerfile para optimizar el tamaño de la imagen
+- **Eclipse Temurin 17** como base para Java
+- **PostgreSQL 17** como base de datos
+- **Volúmenes Docker** para persistencia de datos
+- **Healthchecks** para asegurar disponibilidad de servicios
+- **Redes aisladas** para comunicación segura entre contenedores
+
+#### 📋 Perfiles de Spring Boot
+
+El proyecto cuenta con dos perfiles configurados:
+
+| Perfil | Archivo | Puerto BD | Uso |
+|--------|---------|-----------|-----|
+| **default** | `application.properties` | 5432 | Desarrollo local sin Docker |
+| **dev** | `application-dev.properties` | 5433 | Desarrollo con Docker |
+
+Para usar el perfil de desarrollo:
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+---
 ## 2. ESTRUCTURA DEL PROYECTO 🏗️
 El proyecto sigue una arquitectura Model-View-Controller (MVC) básica para organizar las responsabilidades de cada clase, 
 lo que facilita el mantenimiento y la escalabilidad.
 
-```ja
-chat-sockets/
+```
+mini-biblioteca-spring-boot/
 ├── src/
 │   └── main/
 │       ├── java/
@@ -135,11 +253,16 @@ chat-sockets/
 │       │           ├── EditorialService.java
 │       │           └──  LibroService.java
 │       └── resources/
+│           ├── application.properties
+│           ├── application-dev.properties
 │           └── templates/
 │               ├── autor/
 │               ├── categoria/
 │               ├── editorial/
 │               └── libro/
+├── Dockerfile
+├── docker-compose.yml
+├── docker-compose.dev.yml
 └── pom.xml 
 ```
 
@@ -163,6 +286,9 @@ chat-sockets/
   Esta carpeta almacena las plantillas HTML que utiliza la aplicación para generar las páginas web. Thymeleaf usa estas 
   plantillas para renderizar la interfaz de usuario de forma dinámica, combinando el código HTML con los datos que le 
   envía el controlador.
+- `Dockerfile`: Define la imagen Docker para la aplicación usando multi-stage builds con Eclipse Temurin 17.
+- `docker-compose.yml`: Configuración para ejecutar la aplicación completa en contenedores (producción/testing).
+- `docker-compose.dev.yml`: Configuración para entorno de desarrollo con PostgreSQL en puerto 5433.
 
 Todos los registros enviados por los clientes se almacenan automáticamente en las tablas correspondientes creadas de 
 PostgreSQL.
@@ -189,8 +315,7 @@ una sola instancia de otra, como varios libros escritos por un solo autor.
 como libros y categorías.
 
 
-
-
+  
 ### Beneficios Clave ✅
 - **Simplificación del código:**: Reduce la necesidad de escribir y mantener consultas SQL manuales, enfocando el trabajo 
 en la lógica de negocio.
@@ -338,14 +463,14 @@ Si tienes preguntas, comentarios o sugerencias, no dudes en ponerte en contacto 
 ### METADATOS DEL DOCUMENTO 📄
 
 
-| Campo                    | Detalles                                                                                |
-|:-------------------------|:----------------------------------------------------------------------------------------|
-| **Título**               | GUÍA RÁPIDA DEL PROYECTO: BIBLIOTECA SPRING                                             |
-| **Autor(es)**            | Saul Echeverri                                                                          |
-| **Versión**              | 1.0.0                                                                                   |
-| **Fecha de Creación**    | 27 de Octubre de 2025                                                                   |
-| **Última Actualización** | 27 de Octubre de 2025                                                                   |
-| **Notas Adicionales**    | Documento base para referencia rápida de las relaciones entre entidades en Spring Boot. |
+| Campo                    | Detalles                                                                                                        |
+|:-------------------------|:----------------------------------------------------------------------------------------------------------------|
+| **Título**               | GUÍA RÁPIDA DEL PROYECTO: BIBLIOTECA SPRING                                                                     |
+| **Autor(es)**            | Saul Echeverri                                                                                                  |
+| **Versión**              | 1.0.0                                                                                                           |
+| **Fecha de Creación**    | 27 de Octubre de 2025                                                                                           |
+| **Última Actualización** | 27 de Octubre de 2025                                                                                           |
+| **Notas Adicionales**    | Documento base para referencia rápida de las relaciones entre entidades en Spring Boot y despliegue con Docker. |
 
 ---
 
